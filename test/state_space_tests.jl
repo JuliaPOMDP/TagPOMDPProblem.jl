@@ -64,6 +64,14 @@
     @test TagPOMDPProblem.move_direction(pomdp, 1, actionindex(pomdp, :tag)) == 1
 end
 
+@testset "initial state distribution" begin
+    # Uniform over every state except the terminal state
+    pomdp = TagPOMDP()
+    b0 = initialstate(pomdp)
+    @test b0.vals == ordered_states(pomdp)[1:end-1]
+    @test all(b0.probs .≈ 1 / 29^2)
+end
+
 @testset "state space indexing" begin
     pomdp = TagPOMDP()
     ss = ordered_states(pomdp)

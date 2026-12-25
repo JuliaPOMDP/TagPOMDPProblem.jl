@@ -54,6 +54,19 @@
         @test true
     end
 
+    # Default values
+    pomdp = TagPOMDP()
+    @test pomdp.tag_reward == 10.0
+    @test pomdp.tag_penalty == -10.0
+    @test pomdp.step_penalty == -1.0
+    @test pomdp.move_away_probability == 0.8
+    @test pomdp.transition_option == :modified
+    default_map = "xxxxxoooxx\nxxxxxoooxx\nxxxxxoooxx\noooooooooo\noooooooooo"
+    @test TagPOMDPProblem.create_map_str(pomdp) == default_map
+
+    # The map is printed as rows below the parameters
+    @test endswith(repr(pomdp), "map:\n\t\t" * replace(default_map, "\n" => "\n\t\t") * "\n")
+
     # Real values are converted to Float64
     pomdp = TagPOMDP(; tag_reward=20, tag_penalty=-5, step_penalty=-1//2, discount_factor=1)
     @test pomdp.tag_reward === 20.0

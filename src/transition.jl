@@ -10,11 +10,8 @@ function POMDPs.transition(pomdp::TagPOMDP, s::TagState, a::Int)
 
     if pomdp.transition_option == :orig
         return orig_transition(pomdp, s, a)
-    elseif pomdp.transition_option == :modified
-        return modified_transition(pomdp, s, a)
-    else
-        return error("Invalid transition option. $(pomdp.transition_option) is not implemented.")
     end
+    return modified_transition(pomdp, s, a)
 end
 
 """
