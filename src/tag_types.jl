@@ -49,7 +49,7 @@ The main difference in this implementation is the use of only 1 terminal state
 and an opponent transition function that aims to keep the probability of moving away to the
 specified value if there is a valid action (versus allowing the action and thus increasing
 the probability of remaining in place). To use the transition function from the original
-implementation, pass `orig_transition_fcn = true`.
+implementation, pass `transition_option=:orig`.
 
 # Keywords
 - `map_str::String`: String representing the map, 'x' for walls, 'o' for open space.
