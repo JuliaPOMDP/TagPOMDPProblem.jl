@@ -88,6 +88,12 @@ plot_text(plt) = Dict((x, y) => t.str for (x, y, t) in plt[1][:annotations] if t
     @test sort(shape_centers(plt, RGBA(0.0, 0.0, 0.0, 1.0))) ==
         [(1.0, -3.0), (1.0, -1.0), (3.0, -3.0), (3.0, -2.0), (3.0, -1.0)]
 
+    # The robot and target are not drawn in the terminal state
+    plt = render(pomdp, (s=TagState(0, 0), a=5))
+    @test isempty(shape_centers(plt, robot_color))
+    @test isempty(shape_centers(plt, target_color))
+    @test plot_text(plt) == Dict((2.5, -4.0) => "a = Tag")
+
     # Maps with more rows than columns
     @test render(TagPOMDP(; map_str="o\no\no\no\no"), (s=TagState(1, 5), a=1)) isa Plots.Plot
 end

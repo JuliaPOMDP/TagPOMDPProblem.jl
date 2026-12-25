@@ -17,6 +17,8 @@ julia> ]
 pkg> add TagPOMDPProblem
 ```
 
+Rendering requires [Plots.jl](https://github.com/JuliaPlots/Plots.jl). Add it and load it with `using Plots` to use `render` or to create gifs.
+
 ## Problem description
 The goal of the agent is to tag the opponent by performing the tag action while in the same square as the opponent.
 
@@ -38,6 +40,7 @@ using POMDPs
 using TagPOMDPProblem
 using SARSOP # load a  POMDP Solver
 using POMDPGifs # to make gifs
+using Plots # for rendering
 
 pomdp = TagPOMDP()
 solver = SARSOPSolver(; timeout=150)
@@ -58,6 +61,7 @@ using POMDPs
 using TagPOMDPProblem
 using SARSOP 
 using POMDPGifs
+using Plots
 
 map_str = """
 xxooooooxxxxxxx
@@ -89,6 +93,7 @@ using POMDPs
 using TagPOMDPProblem
 using SARSOP 
 using POMDPGifs
+using Plots
 using Random
 
 map_str = """

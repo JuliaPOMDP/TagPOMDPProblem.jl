@@ -30,7 +30,7 @@ POMDP type for the Tag POMDP.
 - `tag_penalty::Float64`: reward for the agent using the tag action and not being in the same grid cell as the opponent
 - `step_penalty::Float64`: reward for each movement action (negative = penalty)
 - `discount_factor::Float64`: discount factor
-- `move_away_probability::Float64`: probability associated with the opponent srategy. This probability is the chance it moves away versus stays in place.
+- `move_away_probability::Float64`: probability associated with the opponent strategy. This probability is the chance it moves away versus stays in place.
 - `transition_option::Symbol`: option for the transition function
 """
 struct TagPOMDP <: POMDP{TagState, Int, Int}
@@ -62,18 +62,20 @@ implementation, pass `transition_option=:orig`.
 
 # Keywords
 - `map_str::String`: String representing the map, 'x' for walls, 'o' for open space.
-    Default is the standard map from the original paper.\n
-    Default: \"\"\"
-    xxxxxoooxx\n
-    xxxxxoooxx\n
-    xxxxxoooxx\n
-    oooooooooo\n
-    oooooooooo\"\"\"
+  Default is the standard map from the original paper:
+
+  ```
+  xxxxxoooxx
+  xxxxxoooxx
+  xxxxxoooxx
+  oooooooooo
+  oooooooooo
+  ```
 - `tag_reward::Real`: Reward for the agent tagging the opponent, default = +10.0
 - `tag_penalty::Real`: Reward for the agent using the tag action and not being in the same grid cell as the opponent, default = -10.0
 - `step_penalty::Real`: Reward for each movement action, default = -1.0
 - `discount_factor::Real`: Discount factor between 0 and 1, default = 0.95
-- `move_away_probability::Real`: Probability associated with the opponent srategy. This probability is the chance it moves away, default = 0.8
+- `move_away_probability::Real`: Probability associated with the opponent strategy. This probability is the chance it moves away, default = 0.8
 - `transition_option::Symbol`: Option for the transition function. Options are `:orig` and `:modified`. Default is `:modified`.
 """
 function TagPOMDP(;
@@ -127,12 +129,14 @@ Returns
 - `node_mapping::Matrix{Int}`: node number for each (row, column) position, 0 for walls
 - `node_pos::Vector{Tuple{Int, Int}}`: (row, column) position for each node
 
-# Example map_str for the original TagPOMDP (the one in the original paper)
-xxxxxoooxx\n
-xxxxxoooxx\n
-xxxxxoooxx\n
-oooooooooo\n
-oooooooooo\n
+# Example `map_str` for the original TagPOMDP (the one in the original paper)
+```
+xxxxxoooxx
+xxxxxoooxx
+xxxxxoooxx
+oooooooooo
+oooooooooo
+```
 """
 function parse_map(map_str::String)
     lines = split(map_str, '\n')

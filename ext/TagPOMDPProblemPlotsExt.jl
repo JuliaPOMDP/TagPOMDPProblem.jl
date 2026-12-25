@@ -1,16 +1,23 @@
+module TagPOMDPProblemPlotsExt
+
+using POMDPs
+using POMDPTools
+using Plots
+using TagPOMDPProblem
+using TagPOMDPProblem: ACTION_NAMES, num_grid_pos
 
 """
     render(pomdp::TagPOMDP, step::NamedTuple; pre_act_text::String="")
 
-Render a TagPOMDP step as a plot. If the step contains a belief, the belief will be plotted
+Render a TagPOMDP step as a plot. Requires Plots.jl to be loaded (`using Plots`). If the step contains a belief, the belief will be plotted
 using a color gradient of green for the belief of the target position and belief over the
 robot position will be plotted as an orange robot with a faded robot representing smaller
 belief. If the step contains a state, the robot and target will be plotted in their
-respective positions. If the step contains an action, the action will be plotted in the
+respective positions, unless it is the terminal state. If the step contains an action, the action will be plotted in the
 bottom center of the plot. `pre_act_text` can be used to add text before the action text.
 
 - `pomdp::TagPOMDP`: The TagPOMDP to render
-- `step::NamedTuple`: Step step to render with fields `b`, `s`, and `a`
+- `step::NamedTuple`: Step to render with fields `b`, `s`, and `a`
 - `pre_act_text::String`: Text to add before the action text
 """
 function POMDPTools.render(pomdp::TagPOMDP, step::NamedTuple; pre_act_text::String="")
@@ -24,7 +31,8 @@ function POMDPTools.render(pomdp::TagPOMDP, step::NamedTuple; pre_act_text::Stri
         plt = plot_tag(pomdp)
     end
 
-    if !isnothing(get(step, :s, nothing))
+    # The robot and target do not have a position in the terminal state
+    if !isnothing(get(step, :s, nothing)) && !isterminal(pomdp, step.s)
         offset = (0.0, 0.0)
         if step.s.t_pos == step.s.r_pos
             offset = (0.0, 0.1)
@@ -166,3 +174,5 @@ function px_per_tick(plt)
     end
     return px_p_tick
 end
+
+end # module
