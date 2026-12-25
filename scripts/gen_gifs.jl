@@ -1,12 +1,14 @@
 using Pkg
 Pkg.add("SARSOP")
 Pkg.add("POMDPGifs")
+Pkg.add("Plots")
 Pkg.add("Random")
 
 using POMDPs
 using TagPOMDPProblem
 using SARSOP
 using POMDPGifs
+using Plots
 using Random
 
 pomdp = TagPOMDP()
@@ -69,4 +71,5 @@ mv("boundary.gif", "docs/src/gifs/boundary.gif")
 
 Pkg.rm("SARSOP")
 Pkg.rm("POMDPGifs")
+Pkg.rm("Plots")
 Pkg.rm("Random")

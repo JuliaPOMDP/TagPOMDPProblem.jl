@@ -16,6 +16,8 @@ julia> ]
 pkg> add TagPOMDPProblem
 ```
 
+Rendering requires [Plots.jl](https://github.com/JuliaPlots/Plots.jl). Add it and load it with `using Plots` to use `render` or to create gifs.
+
 ## Examples
 
 ### Default Problem
@@ -24,6 +26,7 @@ using POMDPs
 using TagPOMDPProblem
 using SARSOP # load a  POMDP Solver
 using POMDPGifs # to make gifs
+using Plots # for rendering
 
 pomdp = TagPOMDP()
 solver = SARSOPSolver(; timeout=150)
@@ -44,6 +47,7 @@ using POMDPs
 using TagPOMDPProblem
 using SARSOP 
 using POMDPGifs
+using Plots
 
 map_str = """
 xxooooooxxxxxxx
@@ -75,6 +79,7 @@ using POMDPs
 using TagPOMDPProblem
 using SARSOP 
 using POMDPGifs
+using Plots
 using Random
 
 map_str = """

@@ -3,7 +3,6 @@ module TagPOMDPProblem
 using POMDPs
 using POMDPTools
 using Graphs
-using Plots
 
 export TagPOMDP, TagState
 
@@ -13,6 +12,6 @@ include("actions.jl")
 include("reward.jl")
 include("observations.jl")
 include("transition.jl")
-include("visualization.jl")
+include("render.jl")
 
 end # module

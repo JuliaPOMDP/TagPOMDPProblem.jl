@@ -3,7 +3,6 @@ using POMDPs
 using POMDPTools
 using TagPOMDPProblem
 using Graphs
-using Plots
 
 function test_state_indexing(pomdp::TagPOMDP, ss::Vector{TagState})
     for (ii, s) in enumerate(states(pomdp))
@@ -13,6 +12,14 @@ function test_state_indexing(pomdp::TagPOMDP, ss::Vector{TagState})
     end
     return true
 end
+
+# Plots is loaded after this test since rendering is in a package extension
+@testset "render without Plots" begin
+    @test isnothing(Base.get_extension(TagPOMDPProblem, :TagPOMDPProblemPlotsExt))
+    @test_throws "using Plots" render(TagPOMDP(), (s=TagState(1, 2), a=1))
+end
+
+using Plots
 
 @testset verbose=true "All Tests" begin
     include("constructor_tests.jl")
