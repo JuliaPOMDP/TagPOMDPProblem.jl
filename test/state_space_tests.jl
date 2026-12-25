@@ -53,8 +53,30 @@
         @test true
     end
 
-    @test get_prop(pomdp.mg, 1, 2, :action) == :east
-    @test get_prop(pomdp.mg, 1, 9, :action) == :south
-    @test get_prop(pomdp.mg, 17, 16, :action) == :west
-    @test get_prop(pomdp.mg, 20, 14, :action) == :north
+    @test TagPOMDPProblem.move_direction(pomdp, 1, actionindex(pomdp, :east)) == 2
+    @test TagPOMDPProblem.move_direction(pomdp, 1, actionindex(pomdp, :south)) == 9
+    @test TagPOMDPProblem.move_direction(pomdp, 17, actionindex(pomdp, :west)) == 16
+    @test TagPOMDPProblem.move_direction(pomdp, 20, actionindex(pomdp, :north)) == 14
+
+    # Hitting a wall and the tag action do not change the position
+    @test TagPOMDPProblem.move_direction(pomdp, 1, actionindex(pomdp, :north)) == 1
+    @test TagPOMDPProblem.move_direction(pomdp, 1, actionindex(pomdp, :west)) == 1
+    @test TagPOMDPProblem.move_direction(pomdp, 1, actionindex(pomdp, :tag)) == 1
+end
+
+@testset "type stability" begin
+    for option in (:orig, :modified)
+        pomdp = TagPOMDP(; transition_option=option)
+        s = TagState(1, 2)
+        @test @inferred(length(pomdp)) == 29^2 + 1
+        @test @inferred(stateindex(pomdp, s)) == 30
+        @test @inferred(TagPOMDPProblem.state_from_index(pomdp, 30)) == s
+        @test @inferred(observations(pomdp)) == 1:30
+        @test @inferred(observation(pomdp, 1, s)) == Deterministic(1)
+        @test @inferred(reward(pomdp, s, 5)) == -10.0
+        @test @inferred(initialstate(pomdp)) isa SparseCat{Vector{TagState}, Vector{Float64}}
+        # Small union since `transition` can also return a `Deterministic`
+        @test Base.return_types(transition, typeof((pomdp, s, 1))) ==
+            [Union{Deterministic{TagState}, SparseCat{Vector{TagState}, Vector{Float64}}}]
+    end
 end

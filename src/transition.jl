@@ -30,7 +30,7 @@ in the direction of the action.
 """
 function modified_transition(pomdp::TagPOMDP, s::TagState, a::Int)
     # Check if tagged first. If so, move to the terminal state
-    if a == ACTIONS_DICT[:tag]
+    if a == TAG
         if s.r_pos == s.t_pos
             return Deterministic(TagState(0, 0))
         end
@@ -39,34 +39,43 @@ function modified_transition(pomdp::TagPOMDP, s::TagState, a::Int)
     # Robot position is deterministic
     r_pos′ = move_direction(pomdp, s.r_pos, a)
 
-    # Find nodes that are within one step of the target from the graph
-    target_neighbors = neighbors(pomdp.mg, s.t_pos)
+    # Positions within one step of the target
+    target_neighbors = outneighbors(pomdp.graph, s.t_pos)
 
-    # Distance from the target neighbors to the robot position on the graph
-    target_neigh_to_robot_dist = pomdp.dist_matrix[s.r_pos, target_neighbors]
-    current_dist = pomdp.dist_matrix[s.r_pos, s.t_pos]
-
-    # `init` handles a target in an isolated cell (no neighbors)
-    max_dist = maximum(target_neigh_to_robot_dist; init=current_dist)
-    t_move_pos_options = target_neighbors[target_neigh_to_robot_dist .>= max_dist]
+    # Largest distance from the robot the target can achieve by moving or staying in place
+    # and the number of moves that achieve it
+    max_dist = pomdp.dist_matrix[s.t_pos, s.r_pos]
+    num_moves = 0
+    for t_pos′ in target_neighbors
+        dist = pomdp.dist_matrix[t_pos′, s.r_pos]
+        if dist > max_dist
+            max_dist = dist
+            num_moves = 1
+        elseif dist == max_dist
+            num_moves += 1
+        end
+    end
 
     # If there are no valid moves, stay in place
-    if length(t_move_pos_options) == 0
+    if num_moves == 0
         return Deterministic(TagState(r_pos′, s.t_pos))
     end
 
-    # Create the transition probability array
-    t_probs = ones(length(t_move_pos_options) + 1)
-    t_probs[1:end-1] .= pomdp.move_away_probability / length(t_move_pos_options)
+    # Split the move away probability equally between the valid moves
+    new_states = Vector{TagState}(undef, num_moves + 1)
+    t_probs = fill(pomdp.move_away_probability / num_moves, num_moves + 1)
+    ii = 0
+    for t_pos′ in target_neighbors
+        if pomdp.dist_matrix[t_pos′, s.r_pos] == max_dist
+            ii += 1
+            new_states[ii] = TagState(r_pos′, t_pos′)
+        end
+    end
 
     # Add the stay in place probability
-    push!(t_move_pos_options, s.t_pos)
+    new_states[end] = TagState(r_pos′, s.t_pos)
     t_probs[end] = 1.0 - pomdp.move_away_probability
 
-    new_states = Vector{TagState}(undef, length(t_move_pos_options))
-    for (ii, t_pos′) in enumerate(t_move_pos_options)
-        new_states[ii] = TagState(r_pos′, t_pos′)
-    end
     return SparseCat(new_states, t_probs)
 end
 
@@ -85,7 +94,7 @@ with obstacles.
 """
 function orig_transition(pomdp::TagPOMDP, s::TagState, a::Int)
     # Check if tagged first. If so, move to the terminal state
-    if a == ACTIONS_DICT[:tag]
+    if a == TAG
         if s.r_pos == s.t_pos
             return Deterministic(TagState(0, 0))
         end
@@ -94,13 +103,12 @@ function orig_transition(pomdp::TagPOMDP, s::TagState, a::Int)
     # Robot position is deterministic
     r_pos′ = move_direction(pomdp, s.r_pos, a)
 
-    node_pos_mapping = get_prop(pomdp.mg, :node_pos_mapping)
-    r_row, r_col = node_pos_mapping[s.r_pos]
-    t_row, t_col = node_pos_mapping[s.t_pos]
+    r_row, r_col = pomdp.node_pos[s.r_pos]
+    t_row, t_col = pomdp.node_pos[s.t_pos]
 
     # Directions for each axis and if moving in that direction is away from the robot
-    ns_dirs = ((:north, r_row >= t_row), (:south, r_row <= t_row))
-    ew_dirs = ((:west, r_col >= t_col), (:east, r_col <= t_col))
+    ns_dirs = ((NORTH, r_row >= t_row), (SOUTH, r_row <= t_row))
+    ew_dirs = ((WEST, r_col >= t_col), (EAST, r_col <= t_col))
 
     new_states = TagState[]
     t_probs = Float64[]
@@ -108,7 +116,7 @@ function orig_transition(pomdp::TagPOMDP, s::TagState, a::Int)
         dir_prob = pomdp.move_away_probability / 2 / count(last, dirs)
         for (dir, is_away) in dirs
             is_away || continue
-            t_pos′ = move_direction(pomdp, s.t_pos, ACTIONS_DICT[dir])
+            t_pos′ = move_direction(pomdp, s.t_pos, dir)
             # Hit a wall, so the probability is allocated to staying in place
             t_pos′ == s.t_pos && continue
             push!(new_states, TagState(r_pos′, t_pos′))
@@ -132,16 +140,7 @@ end
 """
     move_direction(pomdp::TagPOMDP, v::Int, a::Int)
 
-Move the robot in the direction of the action. Finds the neighbors of the current node
-and checks if the action is valid (edge with corresponding action exists). If so, returns
-the node index of the valid action.
+Returns the node reached by taking action `a` from node `v`. If the action results in hitting a
+wall, the node does not change.
 """
-function move_direction(pomdp::TagPOMDP, v::Int, a::Int)
-    neighs = neighbors(pomdp.mg, v)
-    for n_i in neighs
-        if ACTIONS_DICT[get_prop(pomdp.mg, v, n_i, :action)] == a
-            return n_i
-        end
-    end
-    return v
-end
+move_direction(pomdp::TagPOMDP, v::Int, a::Int) = pomdp.next_pos[a, v]

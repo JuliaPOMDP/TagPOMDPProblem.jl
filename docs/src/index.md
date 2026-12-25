@@ -114,8 +114,12 @@ TagState
 # Internal Functions
 ```@docs
 TagPOMDPProblem.list_actions(::TagPOMDP)
-TagPOMDPProblem.create_metagraph_from_map(::String)
-TagPOMDPProblem.map_str_from_metagraph(::TagPOMDP)
+TagPOMDPProblem.parse_map(::String)
+TagPOMDPProblem.create_next_pos(::Matrix{Int}, ::Vector{Tuple{Int, Int}})
+TagPOMDPProblem.create_graph(::Matrix{Int})
+TagPOMDPProblem.create_dist_matrix(::TagPOMDPProblem.SimpleDiGraph{Int})
+TagPOMDPProblem.create_map_str(::TagPOMDP)
+TagPOMDPProblem.num_grid_pos(::TagPOMDP)
 TagPOMDPProblem.state_from_index(::TagPOMDP, ::Int)
 TagPOMDPProblem.modified_transition(::TagPOMDP, ::TagState, ::Int)
 TagPOMDPProblem.orig_transition(::TagPOMDP, ::TagState, ::Int)

@@ -2,7 +2,6 @@ using Test
 using POMDPs
 using POMDPTools
 using TagPOMDPProblem
-using MetaGraphs
 using Graphs
 
 function test_state_indexing(pomdp::TagPOMDP, ss::Vector{TagState})
