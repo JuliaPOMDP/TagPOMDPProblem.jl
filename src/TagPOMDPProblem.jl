@@ -1,9 +1,7 @@
 module TagPOMDPProblem
 
-import LinearAlgebra: normalize
 using POMDPs
 using POMDPTools
-using MetaGraphs
 using Graphs
 using Plots
 

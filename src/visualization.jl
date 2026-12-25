@@ -29,8 +29,8 @@ function POMDPTools.render(pomdp::TagPOMDP, step::NamedTuple; pre_act_text::Stri
         if step.s.t_pos == step.s.r_pos
             offset = (0.0, 0.1)
         end
-        t_x, t_y = get_prop(pomdp.mg, :node_pos_mapping)[step.s.t_pos]
-        r_x, r_y = get_prop(pomdp.mg, :node_pos_mapping)[step.s.r_pos]
+        t_x, t_y = pomdp.node_pos[step.s.t_pos]
+        r_x, r_y = pomdp.node_pos[step.s.r_pos]
         plt = plot_robot!(plt, (t_y, -t_x) .+ offset; color=RGB(0.8, 0.1, 0.1))
         if !plotted_robot
             plt = plot_robot!(plt, (r_y, -r_x))
@@ -41,8 +41,7 @@ function POMDPTools.render(pomdp::TagPOMDP, step::NamedTuple; pre_act_text::Stri
         # Determine appropriate font size based on plot size
         px_p_tick = px_per_tick(plt)
         fnt_size = Int(floor(px_p_tick / 2 / 1.3333333))
-        num_cols = get_prop(pomdp.mg, :ncols)
-        num_rows = get_prop(pomdp.mg, :nrows)
+        num_rows, num_cols = size(pomdp.node_mapping)
         xc = (num_cols + 1) / 2
         yc = -(num_rows + 1.0)
         action_text = pre_act_text * "a = $(ACTION_NAMES[step.a])"
@@ -72,14 +71,7 @@ function plot_tag(pomdp::TagPOMDP, b::Vector, state_list::Vector{TagState};
     prob_color_scale=1.0
 )
     @assert length(b) == length(state_list) "Belief and state list must be the same length"
-    num_cells = get_prop(pomdp.mg, :num_grid_pos)
-    node_pos_mapping = get_prop(pomdp.mg, :node_pos_mapping)
-
-    map_str = map_str_from_metagraph(pomdp)
-    map_str_mat = Matrix{Char}(undef, get_prop(pomdp.mg, :nrows), get_prop(pomdp.mg, :ncols))
-    for (i, line) in enumerate(split(map_str, '\n'))
-        map_str_mat[i, :] .= collect(line)
-    end
+    num_cells = num_grid_pos(pomdp)
 
     # Get the belief of the robot and the target in each cell
     grid_t_b = zeros(num_cells)
@@ -95,19 +87,16 @@ function plot_tag(pomdp::TagPOMDP, b::Vector, state_list::Vector{TagState};
     plt = plot(; legend=false, ticks=false, showaxis=false, grid=false, aspectratio=:equal)
 
     # Plot blank section at bottom for action text
-    nc = get_prop(pomdp.mg, :ncols)
-    nr = get_prop(pomdp.mg, :nrows)
+    nr, nc = size(pomdp.node_mapping)
     plt = plot!(plt, rect(0.0, 0.5, (nc+1)/2, -(nr+1.0)); linecolor=RGB(1.0, 1.0, 1.0), color=:white)
 
-    node_mapping = get_prop(pomdp.mg, :node_mapping)
     # Plot the grid
-    for xi in 1:get_prop(pomdp.mg, :nrows)
-        for yj in 1:get_prop(pomdp.mg, :ncols)
-
-            if map_str_mat[xi, yj] == 'x'
+    for xi in 1:nr
+        for yj in 1:nc
+            cell_i = pomdp.node_mapping[xi, yj]
+            if cell_i == 0
                 color = :black
             else
-                cell_i = node_mapping[(xi, yj)]
                 color_scale = grid_t_b[cell_i] * prob_color_scale
                 if color_scale < 0.05
                     color = :white
@@ -125,7 +114,7 @@ function plot_tag(pomdp::TagPOMDP, b::Vector, state_list::Vector{TagState};
 
     # Plot the robot (tranparancy based on belief) and annotate the target belief as well
     for cell_i in 1:num_cells
-        xi, yi = node_pos_mapping[cell_i]
+        xi, yi = pomdp.node_pos[cell_i]
         prob_text = round(grid_t_b[cell_i]; digits=2)
         if prob_text < 0.01
             prob_text = ""

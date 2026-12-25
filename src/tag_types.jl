@@ -18,8 +18,12 @@ end
 POMDP type for the Tag POMDP.
 
 # Fields
-- `mg::MetaDiGraph`: metagraph representing the map
-- `dist_matrix::Matrix{Float64}`: distance matrix for the metagraph
+- `graph::SimpleDiGraph{Int}`: graph of the open cells in the map. Each open cell is a node and
+    edges connect neighboring open cells
+- `node_mapping::Matrix{Int}`: node number for each (row, column) position in the map, 0 for walls
+- `node_pos::Vector{Tuple{Int, Int}}`: (row, column) position in the map for each node
+- `next_pos::Matrix{Int}`: node reached by taking action `a` from node `v`, indexed as `[a, v]`
+- `dist_matrix::Matrix{Float64}`: distance between each pair of nodes, `Inf` if not connected
 - `tag_reward::Float64`: reward for the agent tagging the opponent
 - `tag_penalty::Float64`: reward for the agent using the tag action and not being in the same grid cell as the opponent
 - `step_penalty::Float64`: reward for each movement action (negative = penalty)
@@ -28,7 +32,10 @@ POMDP type for the Tag POMDP.
 - `transition_option::Symbol`: option for the transition function
 """
 struct TagPOMDP <: POMDP{TagState, Int, Int}
-    mg::MetaDiGraph
+    graph::SimpleDiGraph{Int}
+    node_mapping::Matrix{Int}
+    node_pos::Vector{Tuple{Int, Int}}
+    next_pos::Matrix{Int}
     dist_matrix::Matrix{Float64}
     tag_reward::Float64
     tag_penalty::Float64
@@ -87,41 +94,35 @@ function TagPOMDP(;
         error("Invalid charactor in map_str. Only 'x', 'o', and '\\n' are allowed.")
     end
 
-    # Create metagraph
-    mg = create_metagraph_from_map(map_str)
-
-    # Create distance matrix for the metagraph
-    dist_matrix = floyd_warshall_shortest_paths(mg).dists
+    node_mapping, node_pos = parse_map(map_str)
+    next_pos = create_next_pos(node_mapping, node_pos)
+    graph = create_graph(next_pos)
+    dist_matrix = create_dist_matrix(graph)
 
     return TagPOMDP(
-        mg, dist_matrix, tag_reward, tag_penalty, step_penalty,
+        graph, node_mapping, node_pos, next_pos, dist_matrix, tag_reward, tag_penalty, step_penalty,
         discount_factor, move_away_probability, transition_option
     )
 end
 
 """
-    create_metagraph_from_map(map_str::String)
+    parse_map(map_str::String)
 
-Returns a `MetaDiGraph` representing the map. 'x' for walls, 'o' for open space.
+Parse a string representing the map. 'x' for walls, 'o' for open space. Open cells are
+numbered from left to right, top to bottom.
 
-Properties of the graph:
-- `:nrows`: number of rows in the map
-- `:ncols`: number of columns in the map
-- `:num_grid_pos`: number of open spaces in the map
-- `:node_mapping`: dictionary mapping (i, j) position in the map to node number
-- `:node_pos_mapping`: dictionary mapping node number to (i, j) position in the map
+Returns
+- `node_mapping::Matrix{Int}`: node number for each (row, column) position, 0 for walls
+- `node_pos::Vector{Tuple{Int, Int}}`: (row, column) position for each node
 
-Properties of the edges:
-- `:action`: action associated with the edge (e.g. :north, :south, :east, :west)
-
-# Example mat_str for the original TagPOMDP (the one in the original paper)
+# Example map_str for the original TagPOMDP (the one in the original paper)
 xxxxxoooxx\n
 xxxxxoooxx\n
 xxxxxoooxx\n
 oooooooooo\n
 oooooooooo\n
 """
-function create_metagraph_from_map(map_str::String)
+function parse_map(map_str::String)
     lines = split(map_str, '\n')
     if lines[end] == ""
         pop!(lines)
@@ -129,119 +130,102 @@ function create_metagraph_from_map(map_str::String)
 
     @assert all(length(line) == length(lines[1]) for line in lines) "Map is not rectangular"
 
-    nrows, ncols = length(lines), length(lines[1])
-    num_o = count(c -> c == 'o', map_str)
-
-    g = SimpleDiGraph(num_o)
-
-    node_mapping = Dict{Tuple{Int, Int}, Int}()
-    node_pos_mapping = Dict{Int, Tuple{Int, Int}}()
-    node_counter = 1
-
-    # Map each open area to a unique node number in the graph
+    node_mapping = zeros(Int, length(lines), length(lines[1]))
+    node_pos = Tuple{Int, Int}[]
     for (i, line) in enumerate(lines)
         for (j, char) in enumerate(line)
             if char == 'o'
-                node_mapping[(i, j)] = node_counter
-                node_pos_mapping[node_counter] = (i, j)
-                node_counter += 1
+                push!(node_pos, (i, j))
+                node_mapping[i, j] = length(node_pos)
             end
         end
     end
-
-    # Create MetaGraph
-    mg = MetaDiGraph(g)
-
-    set_prop!(mg, :nrows, nrows)
-    set_prop!(mg, :ncols, ncols)
-    set_prop!(mg, :num_grid_pos, num_o)
-    set_prop!(mg, :node_mapping, node_mapping)
-    set_prop!(mg, :node_pos_mapping, node_pos_mapping)
-
-    # Add edges based on possible moves and set action properties
-    for (i, line) in enumerate(lines)
-        for (j, char) in enumerate(line)
-            if char == 'o'
-                current_node = node_mapping[(i, j)]
-                # North
-                if i > 1 && lines[i - 1][j] == 'o'
-                    north_node = node_mapping[(i - 1, j)]
-                    add_edge!(mg, current_node, north_node)
-                    set_prop!(mg, current_node, north_node, :action, :north)
-                end
-                # South
-                if i < nrows && lines[i + 1][j] == 'o'
-                    south_node = node_mapping[(i + 1, j)]
-                    add_edge!(mg, current_node, south_node)
-                    set_prop!(mg, current_node, south_node, :action, :south)
-                end
-                # East
-                if j < ncols && lines[i][j + 1] == 'o'
-                    east_node = node_mapping[(i, j + 1)]
-                    add_edge!(mg, current_node, east_node)
-                    set_prop!(mg, current_node, east_node, :action, :east)
-                end
-                # West
-                if j > 1 && lines[i][j - 1] == 'o'
-                    west_node = node_mapping[(i, j - 1)]
-                    add_edge!(mg, current_node, west_node)
-                    set_prop!(mg, current_node, west_node, :action, :west)
-                end
-            end
-        end
-    end
-    return mg
+    return node_mapping, node_pos
 end
 
 """
-    map_str_from_metagraph(pomdp::TagPOMDP)
+    create_next_pos(node_mapping::Matrix{Int}, node_pos::Vector{Tuple{Int, Int}})
 
-Returns a string representing the map. 'x' for walls, 'o' for open space. Uses the
-`node_mapping` property of the metagraph to determine which nodes are open spaces.
+Returns a matrix with the node reached by taking action `a` from node `v`, indexed as
+`[a, v]`. The node does not change if the action results in hitting a wall or for the tag
+action.
 """
-function map_str_from_metagraph(pomdp::TagPOMDP)
-    nrows = get_prop(pomdp.mg, :nrows)
-    ncols = get_prop(pomdp.mg, :ncols)
-    node_mapping = get_prop(pomdp.mg, :node_mapping)
-    lines = Vector{String}(undef, nrows)
-    for i in 1:nrows
-        line = Vector{Char}(undef, ncols)
-        for j in 1:ncols
-            if (i, j) in keys(node_mapping)
-                line[j] = 'o'
-            else
-                line[j] = 'x'
-            end
+function create_next_pos(node_mapping::Matrix{Int}, node_pos::Vector{Tuple{Int, Int}})
+    next_pos = Matrix{Int}(undef, length(ACTION_DIRS), length(node_pos))
+    for (v, pos) in enumerate(node_pos)
+        for (a, dir) in enumerate(ACTION_DIRS)
+            v′ = get(node_mapping, pos .+ dir, 0)
+            next_pos[a, v] = v′ == 0 ? v : v′
         end
-        lines[i] = String(line)
     end
-    return join(lines, '\n')
+    return next_pos
 end
 
-Base.length(pomdp::TagPOMDP) = get_prop(pomdp.mg, :num_grid_pos) ^ 2 + 1
+"""
+    create_graph(next_pos::Matrix{Int})
+
+Returns a `SimpleDiGraph` with an edge between each pair of neighboring open cells.
+"""
+function create_graph(next_pos::Matrix{Int})
+    graph = SimpleDiGraph(size(next_pos, 2))
+    for v in axes(next_pos, 2), a in axes(next_pos, 1)
+        if next_pos[a, v] != v
+            add_edge!(graph, v, next_pos[a, v])
+        end
+    end
+    return graph
+end
+
+"""
+    create_dist_matrix(graph::SimpleDiGraph{Int})
+
+Returns a matrix with the number of moves between each pair of nodes. The distance is `Inf` if
+the nodes are not connected.
+"""
+function create_dist_matrix(graph::SimpleDiGraph{Int})
+    dist_matrix = Matrix{Float64}(undef, nv(graph), nv(graph))
+    for v in vertices(graph)
+        for (u, dist) in enumerate(gdistances(graph, v))
+            dist_matrix[u, v] = dist == typemax(dist) ? Inf : dist
+        end
+    end
+    return dist_matrix
+end
+
+"""
+    create_map_str(pomdp::TagPOMDP)
+
+Returns a string representing the map. 'x' for walls, 'o' for open space.
+"""
+function create_map_str(pomdp::TagPOMDP)
+    return join((join(v == 0 ? 'x' : 'o' for v in row) for row in eachrow(pomdp.node_mapping)), '\n')
+end
+
+"""
+    num_grid_pos(pomdp::TagPOMDP)
+
+Returns the number of open cells in the map.
+"""
+num_grid_pos(pomdp::TagPOMDP) = length(pomdp.node_pos)
+
+Base.length(pomdp::TagPOMDP) = num_grid_pos(pomdp) ^ 2 + 1
 POMDPs.isterminal(pomdp::TagPOMDP, s::TagState) = s.r_pos == 0 && s.t_pos == 0
 POMDPs.discount(pomdp::TagPOMDP) = pomdp.discount_factor
 
 function Base.show(io::IO, pomdp::TagPOMDP)
     println(io, "TagPOMDPProblem")
-    for name in fieldnames(typeof(pomdp))
-        if name == :mg
-            print(io, "\t", name, ": ")
-            print(io, typeof(getfield(pomdp, name)), ", $(nv(getfield(pomdp, name))) nodes, $(ne(getfield(pomdp, name))) edges\n")
-        elseif name == :dist_matrix
-            d_mat_size = size(getfield(pomdp, name))
-            print(io, "\t", name, ": ")
-            print(io, typeof(getfield(pomdp, name)), "$d_mat_size\n")
-        else
-            print(io, "\t", name, ": ", getfield(pomdp, name), "\n")
-        end
+    println(io, "\tgraph: ", typeof(pomdp.graph), ", $(nv(pomdp.graph)) nodes, $(ne(pomdp.graph)) edges")
+    println(io, "\tdist_matrix: ", typeof(pomdp.dist_matrix), size(pomdp.dist_matrix))
+    for name in (
+        :tag_reward, :tag_penalty, :step_penalty, :discount_factor, :move_away_probability,
+        :transition_option
+    )
+        println(io, "\t", name, ": ", getfield(pomdp, name))
     end
 
     # Print the map as a string
-    map_str = map_str_from_metagraph(pomdp)
     print(io, "\tmap:\n")
-    lines = split(map_str, '\n')
-    for line in lines
+    for line in split(create_map_str(pomdp), '\n')
         print(io, "\t\t", line, "\n")
     end
 end

@@ -5,7 +5,7 @@
     oooo
     """
     pomdp = TagPOMDP(; map_str=map_str)
-    num_grid_pos = get_prop(pomdp.mg, :num_grid_pos)
+    num_grid_pos = TagPOMDPProblem.num_grid_pos(pomdp)
 
     obs = observations(pomdp)
     @test all(obs .== ordered_observations(pomdp))

@@ -28,21 +28,23 @@
 
     map_str = """xox\noxo\nooo\nxxx"""
     pomdp = TagPOMDP(; map_str=map_str)
-    @test get_prop(pomdp.mg, :nrows) == 4
-    @test get_prop(pomdp.mg, :ncols) == 3
-    @test get_prop(pomdp.mg, :num_grid_pos) == 6
-    @test ne(pomdp.mg) == 8
+    @test size(pomdp.node_mapping) == (4, 3)
+    @test TagPOMDPProblem.num_grid_pos(pomdp) == 6
+    @test nv(pomdp.graph) == 6
+    @test ne(pomdp.graph) == 8
+    @test TagPOMDPProblem.create_map_str(pomdp) == map_str
     @test pomdp.dist_matrix[1, 1] == 0.0
     @test isinf(pomdp.dist_matrix[1, 2])
     @test isinf(pomdp.dist_matrix[1, 3])
     @test isinf(pomdp.dist_matrix[4, 1])
     @test pomdp.dist_matrix[4, 3] == 3.0
 
-    @test get_prop(pomdp.mg, :node_pos_mapping)[1] == (1, 2)
-    @test get_prop(pomdp.mg, :node_pos_mapping)[2] == (2, 1)
-    @test get_prop(pomdp.mg, :node_pos_mapping)[4] == (3, 1)
-    @test get_prop(pomdp.mg, :node_mapping)[(3, 3)] == 6
-    @test get_prop(pomdp.mg, :node_mapping)[(2, 3)] == 3
+    @test pomdp.node_pos[1] == (1, 2)
+    @test pomdp.node_pos[2] == (2, 1)
+    @test pomdp.node_pos[4] == (3, 1)
+    @test pomdp.node_mapping[3, 3] == 6
+    @test pomdp.node_mapping[2, 3] == 3
+    @test pomdp.node_mapping[1, 1] == 0
 
     map_str = "xxx\nxox\noox\nooo\nxxox"
     try # test invalid map
