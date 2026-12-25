@@ -17,7 +17,7 @@ respective positions, unless it is the terminal state. If the step contains an a
 bottom center of the plot. `pre_act_text` can be used to add text before the action text.
 
 - `pomdp::TagPOMDP`: The TagPOMDP to render
-- `step::NamedTuple`: Step step to render with fields `b`, `s`, and `a`
+- `step::NamedTuple`: Step to render with fields `b`, `s`, and `a`
 - `pre_act_text::String`: Text to add before the action text
 """
 function POMDPTools.render(pomdp::TagPOMDP, step::NamedTuple; pre_act_text::String="")
