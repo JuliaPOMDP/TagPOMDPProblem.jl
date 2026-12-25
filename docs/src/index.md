@@ -75,6 +75,7 @@ using POMDPs
 using TagPOMDPProblem
 using SARSOP 
 using POMDPGifs
+using Random
 
 map_str = """
 xxxxxxxxxx
