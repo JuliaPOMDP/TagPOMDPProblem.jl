@@ -12,6 +12,8 @@ struct TagState
     t_pos::Int
 end
 
+const TRANSITION_OPTIONS = (:orig, :modified)
+
 """
     TagPOMDP <: POMDP{TagState, Int, Int}
 
@@ -67,11 +69,11 @@ implementation, pass `transition_option=:orig`.
     xxxxxoooxx\n
     oooooooooo\n
     oooooooooo\"\"\"
-- `tag_reward::Float64`: Reward for the agent tagging the opponent, default = +10.0
-- `tag_penalty::Float64`: Reward for the agent using the tag action and not being in the same grid cell as the opponent, default = -10.0
-- `step_penalty::Float64`: Reward for each movement action, default = -1.0
-- `discount_factor::Float64`: Discount factor, default = 0.95
-- `move_away_probability::Float64`: Probability associated with the opponent srategy. This probability is the chance it moves away, default = 0.8
+- `tag_reward::Real`: Reward for the agent tagging the opponent, default = +10.0
+- `tag_penalty::Real`: Reward for the agent using the tag action and not being in the same grid cell as the opponent, default = -10.0
+- `step_penalty::Real`: Reward for each movement action, default = -1.0
+- `discount_factor::Real`: Discount factor between 0 and 1, default = 0.95
+- `move_away_probability::Real`: Probability associated with the opponent srategy. This probability is the chance it moves away, default = 0.8
 - `transition_option::Symbol`: Option for the transition function. Options are `:orig` and `:modified`. Default is `:modified`.
 """
 function TagPOMDP(;
@@ -81,17 +83,27 @@ function TagPOMDP(;
                          oooooooooo
                          oooooooooo
                          """,
-    tag_reward::Float64 = 10.0,
-    tag_penalty::Float64 = -10.0,
-    step_penalty::Float64 = -1.0,
-    discount_factor::Float64 = 0.95,
-    move_away_probability::Float64 = 0.8,
+    tag_reward::Real = 10.0,
+    tag_penalty::Real = -10.0,
+    step_penalty::Real = -1.0,
+    discount_factor::Real = 0.95,
+    move_away_probability::Real = 0.8,
     transition_option::Symbol = :modified,
 )
-    # Remove whitespace from map_str but leaeve line breaks and check for valid charactors
+    if !(0 <= discount_factor <= 1)
+        throw(ArgumentError("`discount_factor` must be between 0 and 1, got $discount_factor"))
+    end
+    if !(0 <= move_away_probability <= 1)
+        throw(ArgumentError("`move_away_probability` must be between 0 and 1, got $move_away_probability"))
+    end
+    if transition_option ∉ TRANSITION_OPTIONS
+        throw(ArgumentError("`transition_option` must be one of $TRANSITION_OPTIONS, got :$transition_option"))
+    end
+
+    # Remove whitespace from map_str but leave line breaks and check for valid characters
     map_str = replace(map_str, r"[ \t]+" => "")
     if !all(c -> c ∈ ('x', 'o', '\n'), map_str)
-        error("Invalid charactor in map_str. Only 'x', 'o', and '\\n' are allowed.")
+        throw(ArgumentError("Invalid character in map_str. Only 'x', 'o', and '\\n' are allowed."))
     end
 
     node_mapping, node_pos = parse_map(map_str)
@@ -128,7 +140,12 @@ function parse_map(map_str::String)
         pop!(lines)
     end
 
-    @assert all(length(line) == length(lines[1]) for line in lines) "Map is not rectangular"
+    if !all(length(line) == length(lines[1]) for line in lines)
+        throw(ArgumentError("Map is not rectangular"))
+    end
+    if !any(contains('o'), lines)
+        throw(ArgumentError("Map must have at least one open space ('o')"))
+    end
 
     node_mapping = zeros(Int, length(lines), length(lines[1]))
     node_pos = Tuple{Int, Int}[]
@@ -208,7 +225,6 @@ Returns the number of open cells in the map.
 """
 num_grid_pos(pomdp::TagPOMDP) = length(pomdp.node_pos)
 
-Base.length(pomdp::TagPOMDP) = num_grid_pos(pomdp) ^ 2 + 1
 POMDPs.isterminal(pomdp::TagPOMDP, s::TagState) = s.r_pos == 0 && s.t_pos == 0
 POMDPs.discount(pomdp::TagPOMDP) = pomdp.discount_factor
 

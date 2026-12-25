@@ -64,13 +64,47 @@
     @test TagPOMDPProblem.move_direction(pomdp, 1, actionindex(pomdp, :tag)) == 1
 end
 
+@testset "initial state distribution" begin
+    # Uniform over every state except the terminal state
+    pomdp = TagPOMDP()
+    b0 = initialstate(pomdp)
+    @test b0.vals == ordered_states(pomdp)[1:end-1]
+    @test all(b0.probs .≈ 1 / 29^2)
+end
+
+@testset "state space indexing" begin
+    pomdp = TagPOMDP()
+    ss = ordered_states(pomdp)
+    space = states(pomdp)
+
+    @test eltype(space) == TagState
+    @test collect(space) isa Vector{TagState}
+    @test collect(space) == ss
+
+    @test firstindex(space) == 1
+    @test lastindex(space) == length(space) == 29^2 + 1
+    @test space[1] == space[begin] == TagState(1, 1)
+    @test isterminal(pomdp, space[end])
+    @test all(space[stateindex(pomdp, s)] == s for s in space)
+
+    @test space[2:5] == ss[2:5]
+    @test space[2:5] isa Vector{TagState}
+    @test space[begin:end] == ss
+    @test space[end:-1:1] == reverse(ss)
+    @test isempty(space[1:0])
+
+    @test_throws BoundsError space[0]
+    @test_throws BoundsError space[length(space) + 1]
+    @test_throws BoundsError space[1:length(space) + 1]
+end
+
 @testset "type stability" begin
     for option in (:orig, :modified)
         pomdp = TagPOMDP(; transition_option=option)
         s = TagState(1, 2)
         @test @inferred(length(pomdp)) == 29^2 + 1
         @test @inferred(stateindex(pomdp, s)) == 30
-        @test @inferred(TagPOMDPProblem.state_from_index(pomdp, 30)) == s
+        @test @inferred(pomdp[30]) == s
         @test @inferred(observations(pomdp)) == 1:30
         @test @inferred(observation(pomdp, 1, s)) == Deterministic(1)
         @test @inferred(reward(pomdp, s, 5)) == -10.0

@@ -3,6 +3,7 @@ using POMDPs
 using POMDPTools
 using TagPOMDPProblem
 using Graphs
+using Plots
 
 function test_state_indexing(pomdp::TagPOMDP, ss::Vector{TagState})
     for (ii, s) in enumerate(states(pomdp))

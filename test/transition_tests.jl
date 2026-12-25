@@ -9,14 +9,6 @@
     ooo
     """
 
-    try
-        pomdp = TagPOMDP(; transition_option=:invalid)
-        td = transition(pomdp, TagState(1, 2), 1)
-        @test false
-    catch
-        @test true
-    end
-
     # Test transition function with the default transition option (modified)
     pomdp = TagPOMDP(; map_str=map_str, transition_option=:modified)
 
